@@ -83,9 +83,8 @@ type Config struct {
 	// SendPerMinute and SendBurst bound how often one key may fan out notifications.
 	SendPerMinute int
 	SendBurst     int
-	// CallSendPerMinute and CallSendBurst are a tighter, separate cap on one key's "call"
-	// kind pushes specifically: a call rings a device, making it the most abusable kind, so
-	// it gets its own ceiling under the general SendPerMinute/SendBurst budget.
+	// CallSendPerMinute and CallSendBurst cap one key's "call" kind pushes, counted per device, apart from the far
+	// larger message budget: a call rings a device. The burst has to hold a group ring, nine people with several devices each.
 	CallSendPerMinute int
 	CallSendBurst     int
 	// SendMessagesPerMinute and SendMessagesBurst bound how many messages one key may have
@@ -160,8 +159,8 @@ func Load() (Config, error) {
 		SendAdmitBurst:         p.int("RELAY_SEND_ADMIT_BURST", 120),
 		SendPerMinute:          p.int("RELAY_SEND_PER_MINUTE", 120),
 		SendBurst:              p.int("RELAY_SEND_BURST", 60),
-		CallSendPerMinute:      p.int("RELAY_CALL_SEND_PER_MINUTE", 10),
-		CallSendBurst:          p.int("RELAY_CALL_SEND_BURST", 5),
+		CallSendPerMinute:      p.int("RELAY_CALL_SEND_PER_MINUTE", 60),
+		CallSendBurst:          p.int("RELAY_CALL_SEND_BURST", 60),
 		SendMessagesPerMinute:  p.int("RELAY_SEND_MESSAGES_PER_MINUTE", 6000),
 		SendMessagesBurst:      p.int("RELAY_SEND_MESSAGES_BURST", 2000),
 		ProviderCallsPerMinute: p.int("RELAY_PROVIDER_CALLS_PER_MINUTE", 60000),

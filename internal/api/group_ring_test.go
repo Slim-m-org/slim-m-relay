@@ -90,6 +90,7 @@ func TestAGroupRingReachesEveryPhoneUnderTheDefaultLimits(t *testing.T) {
 		{"control: thirty phones, an ordinary message", 10, 3, "message"},
 		{"a full group, one phone each", 9, 1, "call"},
 		{"ten phones", 5, 2, "call"},
+		{"a full group, three devices each", 9, 3, "call"},
 		{"thirty phones", 10, 3, "call"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
