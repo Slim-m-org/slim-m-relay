@@ -143,9 +143,8 @@ func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
 			results = append(results, push.Result{Token: m.Token, Status: push.StatusRejected})
 			continue
 		}
-		if kind == push.KindCall && !s.callLim.Allow(strconv.FormatInt(k.ID, 10)) {
-			// A call rings a device, making it the most abusable kind, so it has its own,
-			// tighter per-key budget under the general send rate limit checked above.
+		if kind == push.KindCall && !s.allowCall(k.ID, platform, token) {
+			// A call rings a device, the most abusable kind, so it has tighter budgets of its own.
 			results = append(results, push.Result{Token: m.Token, Status: push.StatusRetry})
 			continue
 		}
@@ -172,6 +171,10 @@ func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
 
 	var items []dispatchItem
 	for i, p := range pending {
+		if outcomes[i] != nil && p.kind == push.KindCall {
+			// A key that may not deliver here must not use up the phone's rings.
+			s.phoneLim.Return(phoneKey(p.platform, p.token))
+		}
 		switch bindErr := outcomes[i]; {
 		case bindErr == nil:
 			sender := s.android
@@ -374,7 +377,7 @@ feed:
 	}
 }
 
-// refundNotAttemptedCalls returns the tighter per-key call budget's token for every
+// refundNotAttemptedCalls returns the key's and the phone's call budget for every
 // call-kind message dispatch never actually attempted before the deadline. That budget is
 // spent in the parse loop above, before dispatch runs, so a call the deadline later cuts off
 // has already paid for an attempt that never happened; without the refund, retrying that
@@ -383,6 +386,7 @@ func (s *Server) refundNotAttemptedCalls(keyID int64, items []dispatchItem, resu
 	for _, item := range items {
 		if item.msg.Kind == push.KindCall && results[item.resultIdx].Status == push.StatusNotAttempted {
 			s.callLim.Return(strconv.FormatInt(keyID, 10))
+			s.phoneLim.Return(phoneKey(item.platform, item.msg.Token))
 		}
 	}
 }

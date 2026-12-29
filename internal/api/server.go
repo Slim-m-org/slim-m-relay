@@ -34,6 +34,8 @@ type Server struct {
 	// a call rings a device, making it the most abusable kind - on top of sendLim's general
 	// per-key fan-out budget.
 	callLim *ratelimit.Limiter
+	// phoneLim is the ring budget of one device token across all keys; see allowCall.
+	phoneLim *ratelimit.Limiter
 	// msgLim charges one unit per message to the sending key, and providerLim one unit per
 	// message across every key; either is nil when its budget is disabled.
 	msgLim      *ratelimit.Limiter
@@ -56,6 +58,7 @@ func New(cfg config.Config, ios, android push.Sender, store *keys.Store) *Server
 		sendAdmitLim: ratelimit.New(float64(cfg.SendAdmitPerMinute), cfg.SendAdmitBurst),
 		sendLim:      ratelimit.New(float64(cfg.SendPerMinute), cfg.SendBurst),
 		callLim:      ratelimit.New(float64(cfg.CallSendPerMinute), cfg.CallSendBurst),
+		phoneLim:     ratelimit.New(callPhonePerMinute, callPhoneBurst),
 		adminLim:     ratelimit.New(adminFailuresPerMinute, adminFailureBurst),
 		msgLim:       optionalLimiter(cfg.SendMessagesPerMinute, cfg.SendMessagesBurst),
 		providerLim:  optionalLimiter(cfg.ProviderCallsPerMinute, cfg.ProviderCallsBurst),

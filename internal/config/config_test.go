@@ -34,7 +34,7 @@ func TestLoadDefaults(t *testing.T) {
 	if c.RegisterPerHour != 5 || c.RegisterBurst != 3 || c.SendPerMinute != 120 || c.SendBurst != 60 {
 		t.Errorf("limits = %d %d %d %d, want 5 3 120 60", c.RegisterPerHour, c.RegisterBurst, c.SendPerMinute, c.SendBurst)
 	}
-	if c.CallSendPerMinute != 10 || c.CallSendBurst != 5 || c.MaxMessages != 500 || c.SendConcurrency != 8 || c.SendTimeoutSeconds != 8 {
+	if c.CallSendPerMinute != 60 || c.CallSendBurst != 60 || c.MaxMessages != 500 || c.SendConcurrency != 8 || c.SendTimeoutSeconds != 8 {
 		t.Errorf("call/message limits = %+v", c)
 	}
 	if c.SendAdmitPerMinute != 600 || c.SendAdmitBurst != 120 {

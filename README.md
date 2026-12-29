@@ -36,8 +36,10 @@ It does not log tokens or payload content, only counts and error codes.
 
 Keys are stored as SHA-256 hashes in a small SQLite file, so a leak of the database yields nothing usable.
 Registration is rate-limited per IP, capped overall by `RELAY_MAX_REGISTRATIONS`, and sending is rate-limited per key, with a tighter limit specifically on `call` kind pushes since a call rings a device and is the most abusable kind.
+Each device token also has its own `call` budget, a burst of 5 and 3 a minute, shared by every key, so one phone cannot be rung again and again.
+It is fixed, with no setting.
 Rate limiting is per-instance and in-process: it lives in the relay's own memory, not a shared store, so running more than one replica multiplies the effective limits rather than sharing one budget across them.
-Each limiter tracks at most 200000 client addresses or keys; when all of those are in use, new ones share a single bucket until idle ones age out, so a flood of rotating addresses cannot grow the relay's memory without bound.
+Each limiter tracks at most 200000 client addresses, keys or device tokens; when all of those are in use, new ones share a single bucket until idle ones age out, so a flood of rotating addresses cannot grow the relay's memory without bound.
 A misbehaving server can be cut off with `POST /admin/keys/{id}/revoke`.
 Revoking a key also drops its device-token bindings.
 Keys that registered but never bound a device token can be cleared with `POST /admin/keys/purge-unused`, which frees their registration slots if someone squats the ceiling; revoking a key frees its slot too.
@@ -101,7 +103,7 @@ Every result carries exactly one status.
 | `forbidden` | The token already has `RELAY_MAX_KEYS_PER_TOKEN` other keys bound, so this key may not deliver to it. |
 | `not_attempted` | The request's deadline passed before this message's turn; the provider was never contacted. |
 | `rejected` | Refused for good: an unknown platform or kind, a malformed or oversized token or payload, the key's token cap, or an answer from the provider that never changes for the same message. Resending the same message cannot succeed. |
-| `retry` | The message was fine but could not be delivered now: the provider was overloaded or unreachable, the key's `call` budget was spent, or the relay's provider credentials need its operator. A later attempt may succeed. |
+| `retry` | The message was fine but could not be delivered now: the provider was overloaded or unreachable, the key's or the device's `call` budget was spent, or the relay's provider credentials need its operator. A later attempt may succeed. |
 
 Relays from before `rejected` and `retry` answered `error` for both, so a server could not tell a relay that predates a kind from a provider having a bad minute.
 This relay never answers `error`.
@@ -164,8 +166,8 @@ The `/data` volume holds the SQLite key store; back it up, since losing it means
 | `RELAY_SEND_ADMIT_BURST` | `120` | Per-IP admission burst on `/v1/send`. |
 | `RELAY_SEND_PER_MINUTE` | `120` | Per-key send rate. |
 | `RELAY_SEND_BURST` | `60` | Per-key send burst. |
-| `RELAY_CALL_SEND_PER_MINUTE` | `10` | Per-key rate specifically for `call` kind pushes, tighter than `RELAY_SEND_PER_MINUTE` since a call rings a device and is the most abusable kind. |
-| `RELAY_CALL_SEND_BURST` | `5` | Per-key burst for `call` kind pushes. |
+| `RELAY_CALL_SEND_PER_MINUTE` | `60` | Per-key rate specifically for `call` kind pushes, counted per device, since a call rings a device and is the most abusable kind. It stays far below `RELAY_SEND_MESSAGES_PER_MINUTE`. |
+| `RELAY_CALL_SEND_BURST` | `60` | Per-key burst for `call` kind pushes. One group call rings up to nine people with all their devices at once, so a burst below that leaves some of them silent. |
 | `RELAY_MAX_MESSAGES` | `500` | Device tokens allowed in one `/v1/send`. |
 | `RELAY_SEND_CONCURRENCY` | `8` | Provider sends run at once, per `/v1/send` request, through a bounded worker pool. |
 | `RELAY_SEND_TIMEOUT_SECONDS` | `8` | Hard wall-clock deadline for one `/v1/send` request's token binding and provider dispatch. A message not yet attempted when it fires comes back as `not_attempted`. Keep it under the 10 seconds slim-m's server waits for a send, or the server gives up before it sees the results. The HTTP write timeout is this plus 30 seconds. `0` or negative disables both the deadline and the write timeout. |
