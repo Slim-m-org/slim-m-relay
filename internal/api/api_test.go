@@ -563,7 +563,7 @@ func TestDeadlineCutSendsAreNotAttemptedAndRefunded(t *testing.T) {
 	sender := &slowSender{delay: time.Second}
 	srv := New(cfg, sender, sender, store)
 	const keyID = int64(1)
-	if !srv.callLim.Allow(strconv.FormatInt(keyID, 10)) {
+	if !srv.allowCall(keyID, "", "call-1") {
 		t.Fatal("setup: first call budget Allow should succeed")
 	}
 	items := []dispatchItem{{resultIdx: 0, token: "call-1", sender: sender, msg: push.Message{Token: "call-1", Kind: push.KindCall, Payload: "c"}}}
@@ -577,6 +577,11 @@ func TestDeadlineCutSendsAreNotAttemptedAndRefunded(t *testing.T) {
 	srv.refundNotAttemptedCalls(keyID, items, results)
 	if !srv.callLim.Allow(strconv.FormatInt(keyID, 10)) {
 		t.Error("call budget was not refunded for the cut send")
+	}
+	for range callPhoneBurst {
+		if !srv.phoneLim.Allow(phoneKey("", "call-1")) {
+			t.Fatal("phone budget was not refunded for the cut send")
+		}
 	}
 }
 
